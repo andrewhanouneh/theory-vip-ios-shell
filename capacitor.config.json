@@ -1,0 +1,47 @@
+{
+  "appId": "vip.theory.app",
+  "appName": "Theory",
+  "webDir": "dist-www",
+  "backgroundColor": "#f7f4ec",
+  "appendUserAgent": "TheoryApp/1",
+  "loggingBehavior": "none",
+  "server": {
+    "url": "https://app.theory.vip/",
+    "errorPath": "offline.html",
+    "allowNavigation": [
+      "app.theory.vip"
+    ],
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "ios": {
+    "backgroundColor": "#f7f4ec",
+    "contentInset": "automatic",
+    "scrollEnabled": true,
+    "allowsLinkPreview": false,
+    "limitsNavigationsToAppBoundDomains": false,
+    "preferredContentMode": "mobile"
+  },
+  "android": {
+    "backgroundColor": "#f7f4ec",
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 900,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 250,
+      "backgroundColor": "#f7f4ec",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP",
+      "splashFullScreen": false,
+      "splashImmersive": false
+    },
+    "SystemBars": {
+      "insetsHandling": "native",
+      "style": "LIGHT"
+    }
+  }
+}
