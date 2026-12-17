@@ -132,6 +132,7 @@
   var statusEl = document.getElementById('status');
   var toggleEl = document.getElementById('lang-toggle');
   var unreachableState = false;
+  var statusKey = '';
   var trying = false;
   var attemptId = 0;
 
@@ -143,42 +144,41 @@
     titleEl.textContent = unreachableState ? t.cantConnectTitle : t.title;
     bodyEl.textContent = t.body;
     retryEl.textContent = t.retry;
+    statusEl.textContent = statusKey ? (t[statusKey] || '') : '';
   }
 
   toggleEl.addEventListener('click', function () {
     lang = lang === 'en' ? 'es' : 'en';
-    statusEl.textContent = '';
     render();
   });
 
   function notYet() {
-    var t = copy[lang];
     unreachableState = Boolean(navigator.onLine);
+    statusKey = navigator.onLine ? 'unreachable' : 'stillOffline';
     render();
-    statusEl.textContent = navigator.onLine ? t.unreachable : t.stillOffline;
   }
 
   function go() {
     if (trying || !cfg.url) return;
     trying = true;
     var myAttempt = ++attemptId;
-    statusEl.textContent = copy[lang].connecting;
-    var done = false;
+    statusKey = 'connecting';
+    render();
+    var settled = false;
     var timer = setTimeout(function () {
-      if (!done && myAttempt === attemptId) {
-        done = true;
+      if (!settled && myAttempt === attemptId) {
         trying = false;
         notYet();
       }
     }, 8000);
     fetch(cfg.url, { method: 'HEAD', mode: 'no-cors', cache: 'no-store' }).then(function () {
-      if (done || myAttempt !== attemptId) return;
-      done = true;
+      if (myAttempt !== attemptId) return;
+      settled = true;
       clearTimeout(timer);
       location.replace(cfg.url);
     }).catch(function () {
-      if (done || myAttempt !== attemptId) return;
-      done = true;
+      if (settled || myAttempt !== attemptId) return;
+      settled = true;
       clearTimeout(timer);
       trying = false;
       notYet();
