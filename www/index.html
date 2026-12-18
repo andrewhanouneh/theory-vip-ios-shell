@@ -103,6 +103,7 @@
     en: {
       toggle: 'ES',
       toggleLabel: 'Cambiar a español',
+      toggleLang: 'es',
       title: (cfg.offline && cfg.offline.title) || 'You are offline',
       body: (cfg.offline && cfg.offline.body) || 'Your forms and responses will be here as soon as you are back online.',
       retry: 'Try again',
@@ -114,6 +115,7 @@
     es: {
       toggle: 'EN',
       toggleLabel: 'Switch to English',
+      toggleLang: 'en',
       title: 'Sin conexión',
       body: 'Sus formularios y respuestas estarán aquí en cuanto vuelva a conectarse.',
       retry: 'Reintentar',
@@ -134,13 +136,16 @@
   var unreachableState = false;
   var statusKey = '';
   var trying = false;
+  var navigating = false;
   var attemptId = 0;
+  var manualGen = 0;
 
   function render() {
     var t = copy[lang];
     document.documentElement.lang = lang;
     toggleEl.textContent = t.toggle;
     toggleEl.setAttribute('aria-label', t.toggleLabel);
+    toggleEl.setAttribute('lang', t.toggleLang);
     titleEl.textContent = unreachableState ? t.cantConnectTitle : t.title;
     bodyEl.textContent = t.body;
     retryEl.textContent = t.retry;
@@ -158,26 +163,28 @@
     render();
   }
 
-  function go() {
-    if (trying || !cfg.url) return;
+  function go(isManual) {
+    if (trying || navigating || !cfg.url) return;
     trying = true;
     var myAttempt = ++attemptId;
+    var myManualGen = isManual ? ++manualGen : manualGen;
     statusKey = 'connecting';
     render();
     var settled = false;
     var timer = setTimeout(function () {
-      if (!settled && myAttempt === attemptId) {
+      if (!settled && !navigating && myAttempt === attemptId) {
         trying = false;
         notYet();
       }
     }, 8000);
     fetch(cfg.url, { method: 'HEAD', mode: 'no-cors', cache: 'no-store' }).then(function () {
-      if (myAttempt !== attemptId) return;
+      if (navigating || myManualGen !== manualGen) return;
+      navigating = true;
       settled = true;
       clearTimeout(timer);
       location.replace(cfg.url);
     }).catch(function () {
-      if (settled || myAttempt !== attemptId) return;
+      if (settled || navigating || myAttempt !== attemptId) return;
       settled = true;
       clearTimeout(timer);
       trying = false;
@@ -187,13 +194,13 @@
 
   retryEl.addEventListener('click', function () {
     try { window.Capacitor && Capacitor.Plugins.Haptics && Capacitor.Plugins.Haptics.impact({ style: 'LIGHT' }); } catch (e) {}
-    go();
+    go(true);
   });
 
   render();
-  window.addEventListener('online', go);
-  setInterval(function () { if (navigator.onLine) go(); }, 15000);
-  setTimeout(go, 1500);
+  window.addEventListener('online', function () { go(false); });
+  setInterval(function () { if (navigator.onLine) go(false); }, 15000);
+  setTimeout(function () { go(false); }, 1500);
 })();
 </script>
 </body>

@@ -35,6 +35,7 @@ function bootShell({ language = 'en-US', onLine = true, fetchImpl }) {
   for (const id of ['title', 'body', 'retry', 'status', 'lang-toggle']) makeEl(id);
 
   const timers = [];
+  const intervals = [];
   const replaced = [];
   const docEl = { lang: 'en', style: { setProperty: () => {} } };
   const sandbox = {
@@ -52,12 +53,12 @@ function bootShell({ language = 'en-US', onLine = true, fetchImpl }) {
     fetch: fetchImpl,
     setTimeout: (fn, ms) => { const entry = { fn, ms, cleared: false }; timers.push(entry); return entry; },
     clearTimeout: (entry) => { if (entry) entry.cleared = true; },
-    setInterval: () => 0,
+    setInterval: (fn, ms) => { const entry = { fn, ms }; intervals.push(entry); return entry; },
     Boolean
   };
   sandbox.window.document = sandbox.document;
   vm.runInNewContext(script, sandbox);
-  return { els, timers, replaced, docEl, sandbox };
+  return { els, timers, intervals, replaced, docEl, sandbox };
 }
 
 test('www/index.html and www/offline.html are identical bilingual shells', () => {
@@ -78,10 +79,58 @@ test('switching language translates the active connection status instead of clea
   // Trigger initial 1500ms connect attempt
   timers[0].fn();
   assert.equal(els.get('status').textContent, 'Connecting...');
+  assert.equal(els.get('lang-toggle').getAttribute('lang'), 'es');
   els.get('lang-toggle').click();
   assert.equal(docEl.lang, 'es');
+  assert.equal(els.get('lang-toggle').getAttribute('lang'), 'en');
   assert.equal(els.get('status').textContent, 'Conectando...');
   assert.equal(els.get('retry').textContent, 'Reintentar');
+});
+
+test('consecutive 16-second automatic responses still redirect across 15-second interval probes while superseded failures are ignored', async () => {
+  const requests = [];
+  const { els, timers, intervals, replaced } = bootShell({
+    language: 'en-US',
+    onLine: true,
+    fetchImpl: () => new Promise((resolve, reject) => requests.push({ resolve, reject }))
+  });
+
+  // t=1.5s: initial automatic probe #1 starts
+  timers[0].fn();
+  assert.equal(requests.length, 1);
+  // t=9.5s: 8s timeout fires for probe #1
+  timers[1].fn();
+  assert.match(els.get('status').textContent, /Cannot reach Theory/);
+
+  // t=15.0s: 15s interval fires automatic probe #2 before probe #1 returns (16s latency)
+  assert.equal(intervals.length, 1);
+  intervals[0].fn();
+  assert.equal(requests.length, 2);
+  assert.equal(els.get('status').textContent, 'Connecting...');
+
+  // If probe #1 had failed instead, its stale rejection must not clobber probe #2's Connecting status
+  const requestsFail = [];
+  const runFail = bootShell({
+    language: 'en-US',
+    onLine: true,
+    fetchImpl: () => new Promise((resolve, reject) => requestsFail.push({ resolve, reject }))
+  });
+  runFail.timers[0].fn();
+  runFail.timers[1].fn();
+  runFail.intervals[0].fn();
+  requestsFail[0].reject(new Error('late timeout'));
+  await Promise.resolve();
+  assert.equal(runFail.els.get('status').textContent, 'Connecting...', 'superseded automatic failure must be ignored');
+
+  // t=17.5s: probe #1 succeeds (16s latency) -> MUST still redirect even though probe #2 started at 15s!
+  requests[0].resolve();
+  await Promise.resolve();
+  assert.deepEqual(replaced, ['https://theory.vip/']);
+
+  // t=31.0s: probe #2 also succeeds -> must not double-navigate
+  requests[1].resolve();
+  await Promise.resolve();
+  assert.deepEqual(replaced, ['https://theory.vip/']);
 });
 
 test('late fetch success (>8s) still redirects if no newer attempt superseded it, while stale attempts are ignored', async () => {
