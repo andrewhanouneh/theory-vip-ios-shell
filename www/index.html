@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Theory</title>
+<script src="app-config.js"></script>
+<style>
+  :root {
+    --bg: #f7f4ec;
+    --fg: #20382f;
+    --muted: rgba(32, 56, 47, .78);
+    --accent: #20382f;
+    --line: rgba(32, 56, 47, .22);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    padding:
+      max(24px, env(safe-area-inset-top))
+      max(24px, env(safe-area-inset-right))
+      max(24px, env(safe-area-inset-bottom))
+      max(24px, env(safe-area-inset-left));
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .lang-wrap {
+    position: fixed;
+    top: max(16px, env(safe-area-inset-top));
+    right: max(16px, env(safe-area-inset-right));
+  }
+  .lang-toggle {
+    appearance: none;
+    background: transparent;
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    min-width: 48px;
+    min-height: 44px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  main { max-width: 380px; width: 100%; }
+  .mark { width: 72px; height: 72px; border-radius: 18px; margin: 0 auto 28px; display: block; }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 10px; }
+  p { margin: 0 0 28px; color: var(--muted); }
+  .primary-btn {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    min-height: 48px;
+    padding: 12px 28px;
+    min-width: 180px;
+    font: inherit;
+    font-weight: 600;
+    background: var(--accent);
+    color: var(--bg);
+    cursor: pointer;
+  }
+  button:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+  button:active { transform: scale(.98); }
+  .status { margin-top: 18px; font-size: 14px; color: var(--muted); min-height: 1.5em; }
+  @media (prefers-reduced-motion: reduce) {
+    button:active { transform: none; }
+  }
+</style>
+</head>
+<body>
+<div class="lang-wrap">
+  <button id="lang-toggle" class="lang-toggle" type="button" aria-label="Cambiar a español">ES</button>
+</div>
+<main>
+  <img class="mark" src="icon.png" alt="">
+  <h1 id="title">You are offline</h1>
+  <p id="body">Your forms and responses will be here as soon as you are back online.</p>
+  <button id="retry" class="primary-btn" type="button">Try again</button>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+</main>
+<script>
+(function () {
+  var cfg = window.STORE_APP || {};
+  var root = document.documentElement.style;
+  if (cfg.background) root.setProperty('--bg', cfg.background);
+  if (cfg.foreground) root.setProperty('--fg', cfg.foreground);
+  if (cfg.accent) root.setProperty('--accent', cfg.accent);
+  document.title = cfg.name || 'Theory';
+
+  var appName = cfg.name || 'Theory';
+  var copy = {
+    en: {
+      toggle: 'ES',
+      toggleLabel: 'Cambiar a español',
+      toggleLang: 'es',
+      title: (cfg.offline && cfg.offline.title) || 'You are offline',
+      body: (cfg.offline && cfg.offline.body) || 'Your forms and responses will be here as soon as you are back online.',
+      retry: 'Try again',
+      connecting: 'Connecting...',
+      cantConnectTitle: 'Cannot connect right now',
+      unreachable: 'Cannot reach ' + appName + ' right now. Trying again shortly.',
+      stillOffline: 'Still offline.'
+    },
+    es: {
+      toggle: 'EN',
+      toggleLabel: 'Switch to English',
+      toggleLang: 'en',
+      title: 'Sin conexión',
+      body: 'Sus formularios y respuestas estarán aquí en cuanto vuelva a conectarse.',
+      retry: 'Reintentar',
+      connecting: 'Conectando...',
+      cantConnectTitle: 'No se puede conectar ahora',
+      unreachable: 'No se puede abrir ' + appName + ' en este momento. Se intentará de nuevo pronto.',
+      stillOffline: 'Sigue sin conexión.'
+    }
+  };
+
+  var navLang = (navigator.language || 'en').toLowerCase();
+  var lang = navLang.indexOf('es') === 0 ? 'es' : 'en';
+  var titleEl = document.getElementById('title');
+  var bodyEl = document.getElementById('body');
+  var retryEl = document.getElementById('retry');
+  var statusEl = document.getElementById('status');
+  var toggleEl = document.getElementById('lang-toggle');
+  var unreachableState = false;
+  var statusKey = '';
+  var trying = false;
+  var navigating = false;
+  var attemptId = 0;
+  var manualGen = 0;
+
+  function render() {
+    var t = copy[lang];
+    document.documentElement.lang = lang;
+    toggleEl.textContent = t.toggle;
+    toggleEl.setAttribute('aria-label', t.toggleLabel);
+    toggleEl.setAttribute('lang', t.toggleLang);
+    titleEl.textContent = unreachableState ? t.cantConnectTitle : t.title;
+    bodyEl.textContent = t.body;
+    retryEl.textContent = t.retry;
+    statusEl.textContent = statusKey ? (t[statusKey] || '') : '';
+  }
+
+  toggleEl.addEventListener('click', function () {
+    lang = lang === 'en' ? 'es' : 'en';
+    render();
+  });
+
+  function notYet() {
+    unreachableState = Boolean(navigator.onLine);
+    statusKey = navigator.onLine ? 'unreachable' : 'stillOffline';
+    render();
+  }
+
+  function go(isManual) {
+    if (trying || navigating || !cfg.url) return;
+    trying = true;
+    var myAttempt = ++attemptId;
+    var myManualGen = isManual ? ++manualGen : manualGen;
+    statusKey = 'connecting';
+    render();
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (!settled && !navigating && myAttempt === attemptId) {
+        trying = false;
+        notYet();
+      }
+    }, 8000);
+    fetch(cfg.url, { method: 'HEAD', mode: 'no-cors', cache: 'no-store' }).then(function () {
+      if (navigating || myManualGen !== manualGen) return;
+      navigating = true;
+      settled = true;
+      clearTimeout(timer);
+      location.replace(cfg.url);
+    }).catch(function () {
+      if (settled || navigating || myAttempt !== attemptId) return;
+      settled = true;
+      clearTimeout(timer);
+      trying = false;
+      notYet();
+    });
+  }
+
+  retryEl.addEventListener('click', function () {
+    try { window.Capacitor && Capacitor.Plugins.Haptics && Capacitor.Plugins.Haptics.impact({ style: 'LIGHT' }); } catch (e) {}
+    go(true);
+  });
+
+  render();
+  window.addEventListener('online', function () { go(false); });
+  setInterval(function () { if (navigator.onLine) go(false); }, 15000);
+  setTimeout(function () { go(false); }, 1500);
+})();
+</script>
+</body>
+</html>
