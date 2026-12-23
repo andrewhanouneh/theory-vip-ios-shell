@@ -4,37 +4,89 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Offline</title>
+<title>Theory</title>
 <script src="app-config.js"></script>
 <style>
-  :root { --bg: #111; --fg: #f4f1ec; --muted: rgba(244,241,236,.68); --accent: #d9c08a; }
+  :root {
+    --bg: #f7f4ec;
+    --fg: #20382f;
+    --muted: rgba(32, 56, 47, .78);
+    --accent: #20382f;
+    --line: rgba(32, 56, 47, .22);
+  }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body {
-    background: var(--bg); color: var(--fg);
+    background: var(--bg);
+    color: var(--fg);
     font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    display: grid; place-items: center; text-align: center;
-    padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
-    -webkit-user-select: none; user-select: none;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    padding:
+      max(24px, env(safe-area-inset-top))
+      max(24px, env(safe-area-inset-right))
+      max(24px, env(safe-area-inset-bottom))
+      max(24px, env(safe-area-inset-left));
+    -webkit-user-select: none;
+    user-select: none;
   }
-  main { max-width: 380px; }
+  .lang-wrap {
+    position: fixed;
+    top: max(16px, env(safe-area-inset-top));
+    right: max(16px, env(safe-area-inset-right));
+  }
+  .lang-toggle {
+    appearance: none;
+    background: transparent;
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    min-width: 48px;
+    min-height: 44px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  main { max-width: 380px; width: 100%; }
   .mark { width: 72px; height: 72px; border-radius: 18px; margin: 0 auto 28px; display: block; }
   h1 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 10px; }
   p { margin: 0 0 28px; color: var(--muted); }
-  button {
-    appearance: none; border: 0; border-radius: 999px; padding: 14px 28px; min-width: 180px;
-    font: inherit; font-weight: 600; background: var(--accent); color: var(--bg); cursor: pointer;
+  .primary-btn {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    min-height: 48px;
+    padding: 12px 28px;
+    min-width: 180px;
+    font: inherit;
+    font-weight: 600;
+    background: var(--accent);
+    color: var(--bg);
+    cursor: pointer;
+  }
+  button:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
   }
   button:active { transform: scale(.98); }
   .status { margin-top: 18px; font-size: 14px; color: var(--muted); min-height: 1.5em; }
+  @media (prefers-reduced-motion: reduce) {
+    button:active { transform: none; }
+  }
 </style>
 </head>
 <body>
+<div class="lang-wrap">
+  <button id="lang-toggle" class="lang-toggle" type="button" aria-label="Cambiar a español">ES</button>
+</div>
 <main>
   <img class="mark" src="icon.png" alt="">
-  <h1 id="title">You're offline</h1>
-  <p id="body">Check your connection. We'll reopen where you left off as soon as you're back online.</p>
-  <button id="retry" type="button">Try again</button>
+  <h1 id="title">You are offline</h1>
+  <p id="body">Your forms and responses will be here as soon as you are back online.</p>
+  <button id="retry" class="primary-btn" type="button">Try again</button>
   <div class="status" id="status" role="status" aria-live="polite"></div>
 </main>
 <script>
@@ -44,36 +96,111 @@
   if (cfg.background) root.setProperty('--bg', cfg.background);
   if (cfg.foreground) root.setProperty('--fg', cfg.foreground);
   if (cfg.accent) root.setProperty('--accent', cfg.accent);
-  if (cfg.offline && cfg.offline.title) document.getElementById('title').textContent = cfg.offline.title;
-  if (cfg.offline && cfg.offline.body) document.getElementById('body').textContent = cfg.offline.body;
-  document.title = cfg.name || 'Offline';
-  var status = document.getElementById('status');
+  document.title = cfg.name || 'Theory';
+
+  var appName = cfg.name || 'Theory';
+  var copy = {
+    en: {
+      toggle: 'ES',
+      toggleLabel: 'Cambiar a español',
+      toggleLang: 'es',
+      title: (cfg.offline && cfg.offline.title) || 'You are offline',
+      body: (cfg.offline && cfg.offline.body) || 'Your forms and responses will be here as soon as you are back online.',
+      retry: 'Try again',
+      connecting: 'Connecting...',
+      cantConnectTitle: 'Cannot connect right now',
+      unreachable: 'Cannot reach ' + appName + ' right now. Trying again shortly.',
+      stillOffline: 'Still offline.'
+    },
+    es: {
+      toggle: 'EN',
+      toggleLabel: 'Switch to English',
+      toggleLang: 'en',
+      title: 'Sin conexión',
+      body: 'Sus formularios y respuestas estarán aquí en cuanto vuelva a conectarse.',
+      retry: 'Reintentar',
+      connecting: 'Conectando...',
+      cantConnectTitle: 'No se puede conectar ahora',
+      unreachable: 'No se puede abrir ' + appName + ' en este momento. Se intentará de nuevo pronto.',
+      stillOffline: 'Sigue sin conexión.'
+    }
+  };
+
+  var navLang = (navigator.language || 'en').toLowerCase();
+  var lang = navLang.indexOf('es') === 0 ? 'es' : 'en';
+  var titleEl = document.getElementById('title');
+  var bodyEl = document.getElementById('body');
+  var retryEl = document.getElementById('retry');
+  var statusEl = document.getElementById('status');
+  var toggleEl = document.getElementById('lang-toggle');
+  var unreachableState = false;
+  var statusKey = '';
   var trying = false;
-  // Online but the server didn't answer is a different message from no connection at all.
-  function notYet() {
-    status.textContent = navigator.onLine ? 'Can’t reach ' + (cfg.name || 'the app') + ' right now. Trying again shortly.' : 'Still offline.';
-    if (navigator.onLine) document.getElementById('title').textContent = 'Can’t connect';
+  var navigating = false;
+  var attemptId = 0;
+  var manualGen = 0;
+
+  function render() {
+    var t = copy[lang];
+    document.documentElement.lang = lang;
+    toggleEl.textContent = t.toggle;
+    toggleEl.setAttribute('aria-label', t.toggleLabel);
+    toggleEl.setAttribute('lang', t.toggleLang);
+    titleEl.textContent = unreachableState ? t.cantConnectTitle : t.title;
+    bodyEl.textContent = t.body;
+    retryEl.textContent = t.retry;
+    statusEl.textContent = statusKey ? (t[statusKey] || '') : '';
   }
-  function go() {
-    if (trying || !cfg.url) return;
+
+  toggleEl.addEventListener('click', function () {
+    lang = lang === 'en' ? 'es' : 'en';
+    render();
+  });
+
+  function notYet() {
+    unreachableState = Boolean(navigator.onLine);
+    statusKey = navigator.onLine ? 'unreachable' : 'stillOffline';
+    render();
+  }
+
+  function go(isManual) {
+    if (trying || navigating || !cfg.url) return;
     trying = true;
-    status.textContent = 'Connecting…';
-    // A light request first, so a dead connection stays on this page instead of flashing an error.
-    var done = false;
-    var timer = setTimeout(function () { if (!done) { trying = false; notYet(); } }, 8000);
+    var myAttempt = ++attemptId;
+    var myManualGen = isManual ? ++manualGen : manualGen;
+    statusKey = 'connecting';
+    render();
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (!settled && !navigating && myAttempt === attemptId) {
+        trying = false;
+        notYet();
+      }
+    }, 8000);
     fetch(cfg.url, { method: 'HEAD', mode: 'no-cors', cache: 'no-store' }).then(function () {
-      done = true; clearTimeout(timer); location.replace(cfg.url);
+      if (navigating || myManualGen !== manualGen) return;
+      navigating = true;
+      settled = true;
+      clearTimeout(timer);
+      location.replace(cfg.url);
     }).catch(function () {
-      done = true; clearTimeout(timer); trying = false; notYet();
+      if (settled || navigating || myAttempt !== attemptId) return;
+      settled = true;
+      clearTimeout(timer);
+      trying = false;
+      notYet();
     });
   }
-  document.getElementById('retry').addEventListener('click', function () {
+
+  retryEl.addEventListener('click', function () {
     try { window.Capacitor && Capacitor.Plugins.Haptics && Capacitor.Plugins.Haptics.impact({ style: 'LIGHT' }); } catch (e) {}
-    go();
+    go(true);
   });
-  window.addEventListener('online', go);
-  setInterval(function () { if (navigator.onLine) go(); }, 15000);
-  setTimeout(go, 1500);
+
+  render();
+  window.addEventListener('online', function () { go(false); });
+  setInterval(function () { if (navigator.onLine) go(false); }, 15000);
+  setTimeout(function () { go(false); }, 1500);
 })();
 </script>
 </body>
